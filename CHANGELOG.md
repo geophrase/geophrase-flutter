@@ -1,3 +1,10 @@
+## 1.9.0
+
+* Added optional `orderType` (`'DELIVERY'`, `'PICKUP'` for reverse pickups or `'VISIT'` for service visits; client mode only) and returned `orderType` on `GeophraseAddress`.
+* Location that is switched off or can't be found is no longer reported as a refused permission, so customers can try **Current location** again.
+* An approximate location is no longer used for the pin, because it can be kilometres off. On Android, tapping **Current location** again offers to change to the precise one.
+* The widget now opens only Geophrase's own address and blocks other links, such as `tel:` or `intent://`.
+
 ## 1.8.0
 
 * Added optional `hubCode` (delivery hub code, required in client mode when your business has multiple active delivery hubs) and returned `hub` (`GeophraseHub`) on `GeophraseAddress` when applicable.

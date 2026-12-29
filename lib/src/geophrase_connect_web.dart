@@ -18,6 +18,7 @@ class GeophraseConnect extends StatefulWidget {
   final String? apiKey;
   final String? hubCode;
   final String? orderId;
+  final String? orderType;
   final String? noteForAgent;
   final String? phone;
   final void Function(dynamic result) onSuccess;
@@ -34,6 +35,7 @@ class GeophraseConnect extends StatefulWidget {
     required this.onSuccess,
     this.hubCode,
     this.orderId,
+    this.orderType,
     this.noteForAgent,
     this.phone,
     this.onError,
@@ -164,6 +166,10 @@ class _GeophraseConnectState extends State<GeophraseConnect> {
       }
       if (widget.orderId != null && widget.orderId!.isNotEmpty) {
         payload['order_id'] = widget.orderId!;
+      }
+      final trimmedOrderType = widget.orderType?.trim();
+      if (trimmedOrderType != null && trimmedOrderType.isNotEmpty) {
+        payload['order_type'] = trimmedOrderType;
       }
       final noteForAgent = widget.noteForAgent;
       if (noteForAgent != null && noteForAgent.isNotEmpty) {

@@ -120,6 +120,9 @@ class GeophraseAddress {
   /// string when no `orderId` was passed.
   final String orderId;
 
+  /// Order type (`'DELIVERY'`, `'PICKUP'` or `'VISIT'`).
+  final String orderType;
+
   /// Assigned delivery hub when the business has multiple active hubs.
   final GeophraseHub? hub;
 
@@ -138,6 +141,7 @@ class GeophraseAddress {
     required this.qrCode,
     required this.capturedAt,
     required this.orderId,
+    required this.orderType,
     this.hub,
     required this.address,
     required this.rawData,
@@ -153,6 +157,7 @@ class GeophraseAddress {
       qrCode: json['qr_code'] as String,
       capturedAt: (json['captured_at'] as num).toInt(),
       orderId: json['order_id'] as String,
+      orderType: (json['order_type'] as String?) ?? 'DELIVERY',
       hub: rawHub is Map<String, dynamic> ? GeophraseHub.fromJson(rawHub) : null,
       address: GeophraseAddressDetails.fromJson(
         json['address'] as Map<String, dynamic>,

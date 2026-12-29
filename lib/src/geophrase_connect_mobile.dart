@@ -34,6 +34,12 @@ class GeophraseConnect extends StatefulWidget {
   /// Your internal reference ID; echoed back in the Geophrase dashboard.
   final String? orderId;
 
+  /// `'DELIVERY'`, `'PICKUP'` (reverse pickup) or `'VISIT'` (service visit).
+  /// Client mode only. The type must be one of the Order types of the order's hub
+  /// (Settings > Delivery settings). When missing, the hub's only order type is
+  /// used, or `'DELIVERY'` when the hub has several.
+  final String? orderType;
+
   /// Client mode only. Note shown to your delivery agent, never to the customer.
   /// Sent from the customer's device, so the customer can change it. Cut to 300 characters.
   final String? noteForAgent;
@@ -59,6 +65,7 @@ class GeophraseConnect extends StatefulWidget {
     required this.onSuccess,
     this.hubCode,
     this.orderId,
+    this.orderType,
     this.noteForAgent,
     this.phone,
     this.onError,
@@ -114,10 +121,12 @@ class _GeophraseConnectState extends State<GeophraseConnect> {
       ..setNavigationDelegate(
         NavigationDelegate(
           onNavigationRequest: (request) {
-            if (request.url == 'about:blank' || !request.url.startsWith('http')) {
+            // dispose() loads about:blank.
+            if (request.url == 'about:blank') {
               return NavigationDecision.navigate;
             }
             try {
+              // `origin` throws for other schemes, such as tel: or intent://.
               if (Uri.parse(request.url).origin == _widgetOrigin) {
                 return NavigationDecision.navigate;
               }
@@ -209,26 +218,41 @@ class _GeophraseConnectState extends State<GeophraseConnect> {
     });
   }
 
+  // An approximate position can be kilometres off, too far for an address.
+  Future<bool> _isApproximate() async =>
+      await Geolocator.getLocationAccuracy() == LocationAccuracyStatus.reduced;
+
   // Progressive location strategy, mirroring what browsers and Google Maps
   // do on the web:
   //   1. `getCurrentPosition` with low accuracy → fast network fix (~1s).
   //   2. `getPositionStream` with high accuracy → refines the fix over time.
   //
-  // DENIED is only signalled if *nothing* produces a fix.
+  // DENIED means the person refused the permission, and the widget then stops
+  // offering the current location. Everything else, such as a slow GPS or
+  // location switched off, is UNAVAILABLE, so they can try again. Both are only
+  // signalled if nothing has produced a fix.
   Future<void> _handleLocationRequest() async {
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
-      _injectMessageToWeb({'type': 'GEOPHRASE_LOCATION_DENIED'});
+      _injectMessageToWeb({'type': 'GEOPHRASE_LOCATION_UNAVAILABLE'});
       return;
     }
 
     var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
+    // For an approximate permission, Android offers to change to the precise one
+    if (permission == LocationPermission.denied || await _isApproximate()) {
       permission = await Geolocator.requestPermission();
     }
+    // Closed while the phone was asking for the permission
+    if (!mounted) return;
+
     if (permission == LocationPermission.denied ||
         permission == LocationPermission.deniedForever) {
       _injectMessageToWeb({'type': 'GEOPHRASE_LOCATION_DENIED'});
+      return;
+    }
+    if (await _isApproximate()) {
+      _injectMessageToWeb({'type': 'GEOPHRASE_LOCATION_UNAVAILABLE'});
       return;
     }
 
@@ -257,9 +281,13 @@ class _GeophraseConnectState extends State<GeophraseConnect> {
       ),
     ).listen(
       _sendFix,
-      onError: (_) {
+      onError: (Object error) {
         if (!_hasGotFix) {
-          _injectMessageToWeb({'type': 'GEOPHRASE_LOCATION_DENIED'});
+          _injectMessageToWeb({
+            'type': error is PermissionDeniedException
+                ? 'GEOPHRASE_LOCATION_DENIED'
+                : 'GEOPHRASE_LOCATION_UNAVAILABLE',
+          });
         }
         _stopLocationWatch();
       },
@@ -289,6 +317,10 @@ class _GeophraseConnectState extends State<GeophraseConnect> {
       }
       if (widget.orderId != null && widget.orderId!.isNotEmpty) {
         payload['order_id'] = widget.orderId!;
+      }
+      final trimmedOrderType = widget.orderType?.trim();
+      if (trimmedOrderType != null && trimmedOrderType.isNotEmpty) {
+        payload['order_type'] = trimmedOrderType;
       }
       final noteForAgent = widget.noteForAgent;
       if (noteForAgent != null && noteForAgent.isNotEmpty) {
